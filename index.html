@@ -1228,7 +1228,7 @@
         .replace(/^(TP\.|Tỉnh|Quận\s*\d+\s*\/?\s*)/i, "")
         .trim()
         .slice(0, 16);
-      const tempMatch = String(currentTemp || "").match(/(\d{2}\s*°C)/i);
+      const tempMatch = String(currentTemp || "").match(/(-?\d{1,2}(?:[.,]\d)?\s*°C)/i);
       if (tempMatch) {
         return `${id}. ${shortCity} (${tempMatch[1].replace(/\s+/g, "")})`;
       }
@@ -3791,6 +3791,140 @@
           pollIntervalSec > 0 ? `Làm tươi Sheet (Tự động ${pollIntervalSec}s)` : "Làm tươi Sheet (Thủ công)";
       }
       isFetchingSheet = false;
+
+      // Luôn phủ lớp nhiệt độ thời gian thực sau mỗi lần đồng bộ Sheet để không bao giờ bị kẹt ở số liệu 06:00 sáng
+      syncRealtimeTemperatures(isManual);
+    }
+
+    // =========================================================================
+    // ENGINE CẬP NHẬT NHIỆT ĐỘ THỜI GIAN THỰC (NETLIFY FUNCTION + EDGE CACHE)
+    // =========================================================================
+    let isFetchingRealtimeWeather = false;
+
+    async function syncRealtimeTemperatures(showToast = false) {
+      if (isFetchingRealtimeWeather || !Array.isArray(WEATHER_POINTS) || WEATHER_POINTS.length === 0) return;
+      isFetchingRealtimeWeather = true;
+
+      try {
+        const validEntries = WEATHER_POINTS
+          .map((pt, idx) => ({ idx, lat: Number(pt.lat), lng: Number(pt.lng) }))
+          .filter((item) => Number.isFinite(item.lat) && Number.isFinite(item.lng));
+
+        if (validEntries.length === 0) return;
+
+        const latsParam = validEntries.map((e) => e.lat.toFixed(4)).join(",");
+        const lngsParam = validEntries.map((e) => e.lng.toFixed(4)).join(",");
+
+        let readings = null;
+        let providerLabel = "Thời tiết thực tế (Netlify Edge Cache)";
+
+        // Ưu tiên 1: Gọi Netlify Function /api/live-weather (có Durable Edge Cache 5 phút, tránh lỗi CORS & tiết kiệm tải)
+        try {
+          const res = await fetch(`/api/live-weather?lats=${encodeURIComponent(latsParam)}&lngs=${encodeURIComponent(lngsParam)}`);
+          if (res.ok) {
+            const payload = await res.json();
+            if (payload && Array.isArray(payload.readings) && payload.readings.length === validEntries.length) {
+              readings = payload.readings;
+              providerLabel = payload.provider || providerLabel;
+            }
+          }
+        } catch (e) {}
+
+        // Dự phòng 2: Gọi trực tiếp Open-Meteo nếu mở file cục bộ ngoài Netlify
+        if (!readings) {
+          const directUrl =
+            `https://api.open-meteo.com/v1/forecast?latitude=${latsParam}&longitude=${lngsParam}` +
+            `&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m,wind_gusts_10m` +
+            `&daily=temperature_2m_min,temperature_2m_max&forecast_days=1&timezone=Asia%2FHo_Chi_Minh`;
+          const res2 = await fetch(directUrl);
+          if (res2.ok) {
+            const raw = await res2.json();
+            const list = Array.isArray(raw) ? raw : [raw];
+            if (list.length === validEntries.length) {
+              readings = list.map((item) => {
+                const c = item.current || {};
+                const d = item.daily || {};
+                const m = String(c.time || "").match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+                return {
+                  temp: typeof c.temperature_2m === "number" ? Math.round(c.temperature_2m) : null,
+                  feelsLike: typeof c.apparent_temperature === "number" ? Math.round(c.apparent_temperature) : null,
+                  minC: Array.isArray(d.temperature_2m_min) ? Math.round(d.temperature_2m_min[0]) : null,
+                  maxC: Array.isArray(d.temperature_2m_max) ? Math.round(d.temperature_2m_max[0]) : null,
+                  humidity: typeof c.relative_humidity_2m === "number" ? Math.round(c.relative_humidity_2m) : null,
+                  precipMm: typeof c.precipitation === "number" ? Number(c.precipitation.toFixed(1)) : 0,
+                  windKmh: typeof c.wind_speed_10m === "number" ? Math.round(c.wind_speed_10m) : null,
+                  gustKmh: typeof c.wind_gusts_10m === "number" ? Math.round(c.wind_gusts_10m) : null,
+                  weatherText: "Thời tiết thực tế",
+                  observedAt: m ? `${m[4]}:${m[5]} ${m[3]}/${m[2]}/${m[1]}` : nowHanoiString()
+                };
+              });
+              providerLabel = "Open-Meteo Trực tiếp";
+            }
+          }
+        }
+
+        if (!readings) return;
+
+        let latestObserved = "";
+        validEntries.forEach((entry, i) => {
+          const r = readings[i];
+          const pt = WEATHER_POINTS[entry.idx];
+          if (!r || !pt || r.temp == null) return;
+
+          const observedStr = r.observedAt || nowHanoiString();
+          if (!latestObserved) latestObserved = observedStr;
+
+          const isSea = pt.regionCode === "BIEN_DONG";
+          const tempStr = `${r.temp}°C`;
+          const rangeStr = (r.minC != null && r.maxC != null) ? `${r.minC}°C – ${r.maxC}°C` : pt.forecastTemp;
+          const windStr = r.windKmh != null ? `Gió ${r.windKmh} km/h${r.gustKmh ? ` (giật ${r.gustKmh} km/h)` : ""}` : "";
+          const rainStr = r.precipMm > 0 ? `Mưa ${r.precipMm}mm/h` : "Không mưa";
+          const humidStr = r.humidity != null ? `Ẩm ${r.humidity}%` : "";
+          const feelsStr = r.feelsLike != null ? `cảm giác ${r.feelsLike}°C` : "";
+
+          pt.currentTemp = isSea ? `${tempStr} • ${windStr || "Trên biển"}` : tempStr;
+          pt.forecastTemp = rangeStr;
+          pt.shortLabel = buildDynamicShortLabel(pt.id, pt.locationName, tempStr);
+          pt.timestamp = `${observedStr} (GMT+7)`;
+          pt.rainfallWind = [rainStr, windStr, humidStr].filter(Boolean).join(" • ");
+          pt.currentSummary =
+            `Đo thực tế lúc ${observedStr} (GMT+7): Nhiệt độ ${tempStr}` +
+            `${feelsStr ? ` (${feelsStr})` : ""}, ${r.weatherText || "trời có mây"}` +
+            `${humidStr ? `, ${humidStr.toLowerCase()}` : ""}` +
+            `${windStr ? `, ${windStr.toLowerCase()}` : ""}` +
+            `${rangeStr ? `. Biên độ hôm nay: ${rangeStr}.` : "."}`;
+          pt.hasDistinctSummary = true;
+          pt.sourceName = `Open-Meteo Live & NCHMF (${observedStr.slice(0, 5)})`;
+        });
+
+        savePointsToLocalCache();
+        renderSidebarAndTable();
+        if (activePointId) {
+          const updatedActive = WEATHER_POINTS.find((p) => p.id === activePointId);
+          if (updatedActive) {
+            updateTelemetryPanel(updatedActive);
+            if (markersById[updatedActive.id] && map.activePopupMarker) {
+              markersById[updatedActive.id].openPopup();
+            }
+          }
+        }
+
+        const timeEl = document.getElementById("sheet-last-sync-time");
+        if (timeEl && latestObserved) {
+          timeEl.textContent = `Thực tế: ${latestObserved}`;
+        }
+        const statusEl = document.getElementById("sheet-sync-status-text");
+        if (statusEl && latestObserved) {
+          statusEl.textContent = `Đã cập nhật nhiệt độ thời gian thực (${WEATHER_POINTS.length} điểm) từ ${providerLabel} lúc ${latestObserved}`;
+        }
+        if (showToast && latestObserved) {
+          showLiveSyncToast(`🌡️ Đã cập nhật nhiệt độ thực tế ${WEATHER_POINTS.length} điểm lúc ${latestObserved.slice(0, 5)} (GMT+7)`);
+        }
+      } catch (err) {
+        console.warn("Realtime weather sync skipped:", err);
+      } finally {
+        isFetchingRealtimeWeather = false;
+      }
     }
 
     function restartAutoPollTimer() {
@@ -4560,6 +4694,10 @@
       renderSidebarAndTable();
       restartAutoPollTimer();
       syncFromGoogleSheet(false);
+      syncRealtimeTemperatures(false);
+      setInterval(() => {
+        syncRealtimeTemperatures(false);
+      }, 300000);
 
       setTimeout(() => {
         map.invalidateSize({ animate: false });
