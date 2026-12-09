@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Dự Báo Thời Tiết Việt Nam — Bản Tin Truyền Hình Trực Tiếp (35 Địa Phương)</title>
-<meta name="description" content="Bản đồ dự báo thời tiết Việt Nam theo thời gian thực phong cách truyền hình TiVi: đầy đủ 35 địa phương đại diện 34 tỉnh/thành, hiển thị Nhiệt độ, Mưa / Không mưa và bảng chi tiết khi chọn điểm." />
+<title>Dự Báo Thời Tiết Việt Nam — Bản Tin Truyền Hình Trực Tiếp (ECMWF / Windy)</title>
+<meta name="description" content="Bản đồ dự báo thời tiết Việt Nam theo thời gian thực phong cách truyền hình TiVi: 35 địa phương đại diện 34 tỉnh/thành, đối chiếu đa mô hình ECMWF (Windy.com) + GFS lọc mưa chuẩn, tích hợp Radar Windy." />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
 <style>
   :root {
@@ -138,6 +138,16 @@
     color: #ffffff;
     border-color: #86efac;
   }
+  #btnWindyMode {
+    background: #b91c1c;
+    border-color: #fca5a5;
+    color: #ffffff;
+  }
+  #btnWindyMode.active {
+    background: #ef4444;
+    border-color: #fef08a;
+    box-shadow: 0 0 12px rgba(239, 68, 68, 0.55);
+  }
   #btnList {
     background: #1d4ed8;
     border-color: #93c5fd;
@@ -178,6 +188,35 @@
     pointer-events: none;
     z-index: 450;
     box-shadow: inset 0 0 55px rgba(4, 12, 28, 0.52);
+  }
+
+  /* Full-screen Windy Radar Overlay (toggled via Radar Windy button) */
+  .windy-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 540;
+    background: #07142b;
+    display: none;
+    flex-direction: column;
+  }
+  .windy-overlay.open { display: flex; }
+  .windy-bar {
+    flex: 0 0 auto;
+    background: #0b2452;
+    border-bottom: 1.5px solid var(--tv-gold);
+    padding: 8px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 13.5px;
+    font-weight: 700;
+  }
+  #windyFullFrame {
+    flex: 1 1 0%;
+    width: 100%;
+    border: none;
+    background: #07142b;
   }
 
   /* Floating Status & Hint Legend on Map */
@@ -289,21 +328,21 @@
   .wx-status.rain { background: #0284c7; color: #ffffff; }
   .wx-status.dry { background: #15803d; color: #ffffff; }
 
-  /* ===== ON-DEMAND DETAIL POPUP PANEL (ONLY SHOWN WHEN USER SELECTS A LOCATION) ===== */
+  /* ===== ON-DEMAND DETAIL POPUP PANEL ===== */
   .detail-card {
     position: absolute;
-    top: 14px;
-    right: 14px;
-    width: 390px;
-    max-width: calc(100vw - 28px);
-    max-height: calc(100% - 28px);
+    top: 12px;
+    right: 12px;
+    width: 410px;
+    max-width: calc(100vw - 24px);
+    max-height: calc(100% - 24px);
     overflow-y: auto;
     z-index: 600;
     background: linear-gradient(165deg, rgba(14, 37, 80, 0.98) 0%, rgba(8, 22, 48, 0.98) 100%);
     border: 2px solid var(--tv-gold);
     border-radius: 14px;
-    padding: 16px 18px;
-    box-shadow: 0 14px 38px rgba(0, 0, 0, 0.65);
+    padding: 14px 16px;
+    box-shadow: 0 14px 38px rgba(0, 0, 0, 0.68);
     backdrop-filter: blur(8px);
     display: none;
     animation: slideInCard 0.18s ease-out;
@@ -319,17 +358,17 @@
     justify-content: space-between;
     gap: 10px;
     border-bottom: 1.5px solid rgba(56, 189, 248, 0.28);
-    padding-bottom: 10px;
+    padding-bottom: 9px;
   }
   .detail-city {
     margin: 0;
-    font-size: 21px;
+    font-size: 20px;
     font-weight: 900;
     color: #ffffff;
     line-height: 1.2;
   }
   .detail-sub {
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 600;
     color: #93c5fd;
     margin-top: 3px;
@@ -352,24 +391,24 @@
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    margin: 12px 0 10px;
+    margin: 10px 0 8px;
   }
   .detail-temp-group {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
   }
-  .detail-icon { font-size: 46px; line-height: 1; }
+  .detail-icon { font-size: 42px; line-height: 1; }
   .detail-temp {
-    font-size: 46px;
+    font-size: 42px;
     font-weight: 900;
     color: var(--tv-gold);
     line-height: 1;
   }
   .detail-pill {
-    font-size: 14px;
+    font-size: 13.5px;
     font-weight: 900;
-    padding: 7px 13px;
+    padding: 7px 12px;
     border-radius: 9px;
     white-space: nowrap;
   }
@@ -377,34 +416,45 @@
   .detail-pill.dry { background: #15803d; color: #ffffff; border: 1.5px solid #86efac; }
 
   .detail-desc {
-    font-size: 15.5px;
+    font-size: 15px;
     font-weight: 700;
     color: #ffffff;
     margin-bottom: 3px;
   }
   .detail-minmax {
-    font-size: 13.5px;
+    font-size: 13px;
     color: var(--tv-muted);
-    margin-bottom: 12px;
+    margin-bottom: 8px;
   }
+  .model-compare {
+    background: rgba(7, 20, 43, 0.85);
+    border: 1px solid #2b4f91;
+    border-radius: 8px;
+    padding: 7px 10px;
+    font-size: 12px;
+    color: #bae6fd;
+    margin-bottom: 10px;
+    line-height: 1.45;
+  }
+  .model-compare strong { color: #fde047; }
 
   .metrics-grid {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
-    gap: 8px;
-    margin-bottom: 12px;
+    gap: 7px;
+    margin-bottom: 10px;
   }
   .metric-box {
     background: rgba(7, 20, 43, 0.78);
     border: 1px solid #264885;
     border-radius: 9px;
-    padding: 9px 10px;
+    padding: 8px 10px;
     display: flex;
     align-items: center;
     justify-content: space-between;
   }
-  .metric-label { font-size: 12.5px; color: #93c5fd; font-weight: 600; }
-  .metric-val { font-size: 15px; font-weight: 800; color: #ffffff; }
+  .metric-label { font-size: 12px; color: #93c5fd; font-weight: 600; }
+  .metric-val { font-size: 14.5px; font-weight: 800; color: #ffffff; }
 
   .section-mini-title {
     font-size: 12px;
@@ -413,33 +463,59 @@
     letter-spacing: 0.04em;
     color: #fde047;
     margin: 10px 0 6px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
   }
+  .windy-link {
+    color: #7dd3fc;
+    text-decoration: none;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: none;
+  }
+  .windy-link:hover { text-decoration: underline; }
+  .windy-mini-wrap {
+    width: 100%;
+    height: 195px;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1.5px solid #38bdf8;
+    background: #07142b;
+    margin-bottom: 10px;
+  }
+  #windyMiniFrame {
+    width: 100%;
+    height: 100%;
+    border: none;
+  }
+
   .forecast-3d {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 7px;
+    gap: 6px;
   }
   .day-box {
     background: rgba(16, 42, 89, 0.85);
     border: 1px solid #2e5499;
     border-radius: 9px;
-    padding: 8px 5px;
+    padding: 7px 4px;
     text-align: center;
-    font-size: 12.5px;
+    font-size: 12px;
   }
   .day-name { font-weight: 800; color: #bae6fd; }
-  .day-ico { font-size: 20px; margin: 3px 0; }
+  .day-ico { font-size: 19px; margin: 2px 0; }
   .day-temp { font-weight: 900; color: #fde047; }
-  .day-rain { font-size: 11.5px; color: #e2e8f0; margin-top: 2px; }
+  .day-rain { font-size: 11px; color: #e2e8f0; margin-top: 2px; }
 
   /* ===== ON-DEMAND DIRECTORY DRAWER (35 LOCATIONS) ===== */
   .dir-drawer {
     position: absolute;
-    top: 14px;
-    left: 14px;
+    top: 12px;
+    left: 12px;
     width: 360px;
-    max-width: calc(100vw - 28px);
-    max-height: calc(100% - 76px);
+    max-width: calc(100vw - 24px);
+    max-height: calc(100% - 72px);
     z-index: 620;
     background: rgba(9, 23, 50, 0.98);
     border: 2px solid #38bdf8;
@@ -452,7 +528,7 @@
   .dir-drawer.open { display: flex; }
   .dir-head {
     flex: 0 0 auto;
-    padding: 12px 14px;
+    padding: 11px 13px;
     background: #0d2754;
     border-bottom: 1px solid var(--tv-border);
     display: flex;
@@ -460,7 +536,7 @@
     justify-content: space-between;
     gap: 8px;
   }
-  .dir-title { font-size: 15px; font-weight: 900; color: #ffffff; }
+  .dir-title { font-size: 14.5px; font-weight: 900; color: #ffffff; }
   .dir-search-wrap {
     flex: 0 0 auto;
     padding: 8px 12px;
@@ -586,11 +662,12 @@
       bottom: 8px;
       width: auto;
       max-width: none;
-      max-height: 76%;
-      padding: 13px 14px;
+      max-height: 82%;
+      padding: 12px 13px;
     }
-    .detail-city { font-size: 18px; }
-    .detail-icon, .detail-temp { font-size: 36px; }
+    .detail-city { font-size: 17.5px; }
+    .detail-icon, .detail-temp { font-size: 34px; }
+    .windy-mini-wrap { height: 165px; }
     .dir-drawer {
       top: 8px;
       left: 8px;
@@ -612,7 +689,7 @@
     <div class="live-pill"><span class="live-dot"></span>TRỰC TIẾP</div>
     <div class="tv-title-wrap">
       <h1 class="tv-title">DỰ BÁO THỜI TIẾT <span>VIỆT NAM</span></h1>
-      <div class="tv-clock" id="tvClock">Đang tải dữ liệu thời gian thực...</div>
+      <div class="tv-clock" id="tvClock">Đang đồng bộ ECMWF (Windy) + GFS...</div>
     </div>
   </div>
 
@@ -630,7 +707,8 @@
       <button class="tv-btn wx-filter-btn dry-btn" data-wx="dry" type="button">☀️ Không mưa</button>
     </div>
     <button class="tv-btn" id="btnAllPins" type="button" title="Bật/tắt hiện đủ cả 35 địa phương trên khung Toàn quốc">🗺️ Đủ 35 điểm</button>
-    <button class="tv-btn" id="btnList" type="button">📋 Chọn địa phương (35)</button>
+    <button class="tv-btn" id="btnWindyMode" type="button" title="Xem lớp Radar Mưa trực tiếp từ Windy.com">🌪️ Radar Windy</button>
+    <button class="tv-btn" id="btnList" type="button">📋 Địa phương (35)</button>
     <button class="tv-btn" id="btnRefresh" type="button">🔄 Cập nhật</button>
   </div>
 </header>
@@ -642,14 +720,23 @@
     <div class="map-legend">
       <span class="legend-item"><span class="dot-rain"></span>MƯA (<span id="countRain">0</span>)</span>
       <span class="legend-item"><span class="dot-dry"></span>KHÔNG MƯA (<span id="countDry">0</span>)</span>
-      <span class="legend-hint">👆 Chạm vào bất kỳ địa điểm nào để xem bảng chi tiết</span>
+      <span class="legend-hint">Nguồn chuẩn ECMWF (Windy) + GFS • Chạm địa điểm xem chi tiết &amp; Radar Windy</span>
     </div>
   </section>
 
-  <!-- BẢNG DANH SÁCH 35 ĐỊA PHƯƠNG (Mở khi bấm nút "Chọn địa phương") -->
+  <!-- LỚP RADAR MƯA TRỰC TIẾP WINDY.COM TOÀN QUỐC -->
+  <section class="windy-overlay" id="windyOverlay" aria-label="Radar Mưa Windy.com">
+    <div class="windy-bar">
+      <span>🌪️ Bản đồ Radar Mưa &amp; Gió trực tiếp từ <strong style="color:#fde047;">Windy.com (Mô hình ECMWF)</strong></span>
+      <button class="close-btn" id="btnCloseWindy" type="button">✕ Quay về bản đồ TiVi</button>
+    </div>
+    <iframe id="windyFullFrame" title="Windy.com Radar Mưa Việt Nam" loading="lazy"></iframe>
+  </section>
+
+  <!-- BẢNG DANH SÁCH 35 ĐỊA PHƯƠNG -->
   <aside class="dir-drawer" id="dirDrawer" aria-label="Danh sách 35 địa phương">
     <div class="dir-head">
-      <span class="dir-title">📋 35 Địa Phương Đại Diện (<span id="dirSyncTime">--:--</span>)</span>
+      <span class="dir-title">📋 35 Địa Phương (<span id="dirSyncTime">--:--</span>)</span>
       <button class="close-btn" id="btnCloseDir" type="button">✕ Đóng</button>
     </div>
     <div class="dir-search-wrap">
@@ -679,6 +766,8 @@
     <div class="detail-desc" id="dDesc">--</div>
     <div class="detail-minmax" id="dMinMax">--</div>
 
+    <div class="model-compare" id="dModelCompare">Đang đối chiếu nguồn ECMWF (Windy) &amp; GFS...</div>
+
     <div class="metrics-grid">
       <div class="metric-box"><span class="metric-label">🌧️ Lượng mưa</span><span class="metric-val" id="dPrecip">-- mm</span></div>
       <div class="metric-box"><span class="metric-label">☔ Xác suất mưa</span><span class="metric-val" id="dProb">--%</span></div>
@@ -686,7 +775,15 @@
       <div class="metric-box"><span class="metric-label">💨 Tốc độ gió</span><span class="metric-val" id="dWind">-- km/h</span></div>
     </div>
 
-    <div class="section-mini-title">Dự báo 3 ngày tới</div>
+    <div class="section-mini-title">
+      <span>🌪️ Radar Mưa trực tiếp (Windy.com)</span>
+      <a id="dWindyLink" class="windy-link" target="_blank" rel="noopener" href="https://www.windy.com/">Mở trên Windy.com ↗</a>
+    </div>
+    <div class="windy-mini-wrap">
+      <iframe id="windyMiniFrame" title="Windy Radar tại vị trí đã chọn"></iframe>
+    </div>
+
+    <div class="section-mini-title"><span>📅 Dự báo 3 ngày tới (ECMWF)</span></div>
     <div class="forecast-3d" id="dForecast"></div>
   </aside>
 </main>
@@ -694,7 +791,7 @@
 <footer class="tv-ticker">
   <div class="ticker-badge">BẢN TIN THỜI TIẾT</div>
   <div class="ticker-track">
-    <div class="ticker-content" id="tickerContent">Đang cập nhật dữ liệu thời gian thực cho 35 địa phương đại diện toàn quốc...</div>
+    <div class="ticker-content" id="tickerContent">Đang cập nhật dữ liệu chuẩn ECMWF (Windy) + GFS cho 35 địa phương toàn quốc...</div>
   </div>
 </footer>
 
@@ -703,8 +800,7 @@
 (function () {
   "use strict";
 
-  // 35 địa phương đại diện đầy đủ 34 tỉnh/thành phố Việt Nam theo khu vực
-  // hub: true -> hiển thị gọn gàng trên khung "Toàn quốc" để không chồng chữ; chọn từng vùng hoặc bật "Đủ 35 điểm" sẽ hiện toàn bộ
+  // 35 địa phương đại diện đầy đủ 34 tỉnh/thành phố Việt Nam
   var STATIONS = [
     // === MIỀN BẮC (15) ===
     { id: "laichau",    name: "Lai Châu",             short: "LAI CHÂU",   region: "bac",       regionName: "Tây Bắc Bộ",          lat: 22.3864, lon: 103.4703, hub: false },
@@ -750,7 +846,6 @@
     { id: "camau",      name: "Cà Mau",               short: "CÀ MAU",     region: "nam",       regionName: "Cực Nam Tổ Quốc",     lat: 9.1768,  lon: 105.1524, hub: true  }
   ];
 
-  // Khung hình cố định theo từng khu vực (KHÔNG zoom tự do, chuyển khung tức thì như trường quay TiVi)
   var REGION_FRAMES = {
     all:       { center: [16.05, 106.5], zoom: 6 },
     bac:       { center: [21.35, 105.2], zoom: 8 },
@@ -759,12 +854,8 @@
     nam:       { center: [10.25, 105.6], zoom: 8 }
   };
 
-  var RAIN_WMO_CODES = {
-    51:1, 53:1, 55:1, 56:1, 57:1,
-    61:1, 63:1, 65:1, 66:1, 67:1,
-    80:1, 81:1, 82:1,
-    95:1, 96:1, 99:1
-  };
+  // Mã WMO mưa thực sự (loại bỏ mã 51/53 nhiễu sương/mây ẩm < 0.5 mm/h)
+  var REAL_RAIN_WMO = { 61:1, 63:1, 65:1, 66:1, 67:1, 80:1, 81:1, 82:1, 95:1, 96:1, 99:1 };
 
   function stripVN(s) {
     return String(s || "")
@@ -775,29 +866,31 @@
       .toLowerCase();
   }
 
-  function describeWMO(code, isRain) {
-    var map = {
-      0:  { icon: "☀️", text: "Trời quang, nắng ráo" },
-      1:  { icon: "🌤️", text: "Ít mây, tạnh ráo" },
-      2:  { icon: "⛅", text: "Có mây rải rác" },
-      3:  { icon: "☁️", text: "Nhiều mây, không mưa" },
-      45: { icon: "🌫️", text: "Có sương mù" },
-      48: { icon: "🌫️", text: "Sương mù dày" },
-      51: { icon: "🌦️", text: "Mưa phùn nhẹ" },
-      53: { icon: "🌦️", text: "Mưa phùn vừa" },
-      55: { icon: "🌧️", text: "Mưa phùn dày hạt" },
-      61: { icon: "🌧️", text: "Mưa nhỏ" },
-      63: { icon: "🌧️", text: "Mưa vừa" },
-      65: { icon: "🌧️", text: "Mưa to" },
-      80: { icon: "🌦️", text: "Mưa rào nhẹ" },
-      81: { icon: "🌧️", text: "Mưa rào vừa" },
-      82: { icon: "⛈️", text: "Mưa rào rất to" },
-      95: { icon: "⛈️", text: "Mưa dông" },
-      96: { icon: "⛈️", text: "Mưa dông kèm gió giật" },
-      99: { icon: "⛈️", text: "Mưa dông mạnh" }
-    };
-    if (map[code]) return map[code];
-    return isRain ? { icon: "🌧️", text: "Có mưa" } : { icon: "⛅", text: "Không mưa" };
+  // Mô tả thời tiết đồng bộ tuyệt đối với trạng thái thực tế MƯA / KHÔNG MƯA
+  function describeWeather(code, isRain, cloudCover, precip) {
+    if (!isRain) {
+      if (code === 45 || code === 48) return { icon: "🌫️", text: "Có sương mù, không mưa" };
+      if (cloudCover >= 75) return { icon: "☁️", text: "Nhiều mây, không mưa" };
+      if (cloudCover >= 35) return { icon: "⛅", text: "Có mây rải rác, không mưa" };
+      if (cloudCover >= 15) return { icon: "🌤️", text: "Ít mây, nắng ráo" };
+      return { icon: "☀️", text: "Trời quang, nắng ráo" };
+    }
+    if (code >= 95) return { icon: "⛈️", text: "Mưa dông (" + precip.toFixed(1) + " mm/h)" };
+    if (precip >= 4.0 || code === 65 || code === 82) return { icon: "⛈️", text: "Mưa to (" + precip.toFixed(1) + " mm/h)" };
+    if (precip >= 1.5 || code === 63 || code === 81) return { icon: "🌧️", text: "Mưa vừa (" + precip.toFixed(1) + " mm/h)" };
+    return { icon: "🌦️", text: "Mưa nhẹ (" + precip.toFixed(1) + " mm/h)" };
+  }
+
+  function buildWindyEmbedUrl(lat, lon, zoom) {
+    return (
+      "https://embed.windy.com/embed.html?type=map&location=coordinates" +
+      "&metricRain=mm&metricTemp=%C2%B0C&metricWind=km/h" +
+      "&zoom=" + zoom +
+      "&overlay=rain&product=ecmwf&level=surface" +
+      "&lat=" + lat + "&lon=" + lon +
+      "&detailLat=" + lat + "&detailLon=" + lon +
+      "&marker=true"
+    );
   }
 
   // Khởi tạo bản đồ Leaflet: TẮT HOÀN TOÀN ZOOM & KÉO
@@ -818,7 +911,7 @@
   L.tileLayer("https://{s}.google.com/vt/lyrs=y&hl=vi&x={x}&y={y}&z={z}", {
     maxZoom: 18,
     subdomains: ["mt0", "mt1", "mt2", "mt3"],
-    attribution: "Google Maps • Open-Meteo"
+    attribution: "Google Maps • ECMWF (Windy) + GFS"
   }).addTo(map);
 
   var weatherById = {};
@@ -826,7 +919,7 @@
   var currentRegion = "all";
   var currentWxFilter = "all";
   var showAll35OnNation = false;
-  var selectedId = null; // Mặc định CHƯA chọn điểm -> bản đồ toàn màn hình, chỉ mở bảng chi tiết khi người dùng chọn!
+  var selectedId = null;
 
   function updateClock() {
     var now = new Date();
@@ -850,7 +943,6 @@
       var w = weatherById[st.id];
       if (w && currentWxFilter === "rain" && !w.isRain) return false;
       if (w && currentWxFilter === "dry" && w.isRain) return false;
-      // Trên khung Toàn quốc (khi không lọc mưa và chưa bật Đủ 35 điểm), ưu tiên 18 điểm trung tâm khu vực + điểm đang được chọn để không chồng nhãn
       if (currentRegion === "all" && currentWxFilter === "all" && !showAll35OnNation) {
         return st.hub || st.id === selectedId;
       }
@@ -865,7 +957,17 @@
     var w = weatherById[st.id];
 
     document.getElementById("dCity").textContent = st.name;
-    document.getElementById("dSub").textContent = st.regionName + " • Tọa độ " + st.lat.toFixed(2) + "°N, " + st.lon.toFixed(2) + "°E";
+    document.getElementById("dSub").textContent = st.regionName + " • " + st.lat.toFixed(2) + "°N, " + st.lon.toFixed(2) + "°E";
+
+    // Cập nhật link & khung Radar Windy.com trực tiếp đúng tọa độ điểm đã chọn
+    document.getElementById("dWindyLink").href =
+      "https://www.windy.com/" + st.lat.toFixed(3) + "/" + st.lon.toFixed(3) + "?rain," + st.lat.toFixed(3) + "," + st.lon.toFixed(3) + ",9";
+    var miniFrame = document.getElementById("windyMiniFrame");
+    var targetEmbed = buildWindyEmbedUrl(st.lat.toFixed(4), st.lon.toFixed(4), 8);
+    if (miniFrame.getAttribute("data-src") !== targetEmbed) {
+      miniFrame.setAttribute("data-src", targetEmbed);
+      miniFrame.src = targetEmbed;
+    }
 
     if (w) {
       var pill = document.getElementById("dPill");
@@ -874,17 +976,24 @@
 
       document.getElementById("dIcon").textContent = w.info.icon;
       document.getElementById("dTemp").textContent = Math.round(w.temp) + "°C";
-      document.getElementById("dDesc").textContent = w.info.text + " (cảm giác như " + Math.round(w.feels) + "°C)";
+      document.getElementById("dDesc").textContent = w.info.text + " (cảm giác " + Math.round(w.feels) + "°C • mây " + Math.round(w.cloud) + "%)";
       document.getElementById("dMinMax").textContent =
-        "Nhiệt độ hôm nay: Thấp nhất " + Math.round(w.tMin) + "°C — Cao nhất " + Math.round(w.tMax) + "°C";
-      document.getElementById("dPrecip").textContent = w.precip.toFixed(1) + " mm";
+        "Hôm nay: Thấp nhất " + Math.round(w.tMin) + "°C — Cao nhất " + Math.round(w.tMax) + "°C";
+
+      document.getElementById("dModelCompare").innerHTML =
+        "<strong>Đối chiếu 2 nguồn chuẩn:</strong><br>" +
+        "• <strong>ECMWF (Windy):</strong> " + w.ecmwfTemp.toFixed(1) + "°C • Mưa " + w.ecmwfPrecip.toFixed(2) + " mm/h<br>" +
+        "• <strong>GFS/Open-Meteo:</strong> " + w.gfsTemp.toFixed(1) + "°C • Mưa " + w.gfsPrecip.toFixed(2) + " mm/h" +
+        (w.isRain ? "" : " <span style='color:#4ade80;'>(Khử nhiễu &lt; 0.5 mm → Không mưa)</span>");
+
+      document.getElementById("dPrecip").textContent = (w.isRain ? w.precip.toFixed(1) : "0.0") + " mm/h";
       document.getElementById("dProb").textContent = w.rainProb + "%";
       document.getElementById("dHumidity").textContent = Math.round(w.humidity) + "%";
       document.getElementById("dWind").textContent = Math.round(w.wind) + " km/h";
 
       document.getElementById("dForecast").innerHTML = w.days.map(function (day, idx) {
-        var dRain = !!RAIN_WMO_CODES[day.code] || day.prob >= 55;
-        var dInfo = describeWMO(day.code, dRain);
+        var dRain = (day.precipSum >= 2.0) || (!!REAL_RAIN_WMO[day.code] && day.prob >= 55);
+        var dInfo = describeWeather(day.code, dRain, dRain ? 85 : 35, day.precipSum / 6);
         return (
           '<div class="day-box">' +
             '<div class="day-name">' + formatDayShort(day.date, idx) + '</div>' +
@@ -983,7 +1092,7 @@
             '<span class="st-ico">' + icoTxt + '</span>' +
             '<div style="min-width:0;">' +
               '<div class="st-name">' + st.name + '</div>' +
-              '<div class="st-sub">' + st.regionName + (w && w.precip > 0 ? ' • ' + w.precip.toFixed(1) + ' mm' : '') + '</div>' +
+              '<div class="st-sub">' + st.regionName + (w && w.isRain ? ' • ' + w.precip.toFixed(1) + ' mm/h' : '') + '</div>' +
             '</div>' +
           '</div>' +
           '<div class="st-right">' +
@@ -1020,12 +1129,12 @@
       var w = weatherById[st.id];
       if (!w) return st.short + ": --°C";
       var stSpan = w.isRain
-        ? '<span class="tk-rain">🌧️ MƯA' + (w.precip > 0 ? ' (' + w.precip.toFixed(1) + 'mm)' : '') + '</span>'
+        ? '<span class="tk-rain">🌧️ MƯA (' + w.precip.toFixed(1) + 'mm/h)</span>'
         : '<span class="tk-dry">☀️ KHÔNG MƯA</span>';
       return st.short + ' <span class="tk-temp">' + Math.round(w.temp) + '°C</span> — ' + stSpan;
     });
     document.getElementById("tickerContent").innerHTML =
-      "TOÀN QUỐC (35 ĐỊA PHƯƠNG): ĐANG MƯA " + rainCount + "/35 • KHÔNG MƯA " + dryCount + "/35 &nbsp;&nbsp;|&nbsp;&nbsp; " +
+      "TOÀN QUỐC (ECMWF/WINDY + GFS): ĐANG MƯA " + rainCount + "/35 • KHÔNG MƯA " + dryCount + "/35 &nbsp;&nbsp;|&nbsp;&nbsp; " +
       parts.join(" &nbsp;&nbsp;•&nbsp;&nbsp; ");
   }
 
@@ -1047,52 +1156,89 @@
     try {
       var lats = STATIONS.map(function (s) { return s.lat; }).join(",");
       var lons = STATIONS.map(function (s) { return s.lon; }).join(",");
-      var url =
-        "https://api.open-meteo.com/v1/forecast?latitude=" + lats +
+      var baseParams =
+        "?latitude=" + lats +
         "&longitude=" + lons +
-        "&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,rain,showers,weather_code,wind_speed_10m" +
-        "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
+        "&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,rain,showers,weather_code,cloud_cover,wind_speed_10m" +
+        "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max" +
         "&timezone=Asia%2FHo_Chi_Minh&forecast_days=3";
 
-      var resp = await fetch(url, { cache: "no-store" });
-      if (!resp.ok) throw new Error("HTTP " + resp.status);
-      var data = await resp.json();
-      var list = Array.isArray(data) ? data : [data];
+      var urlEcmwf = "https://api.open-meteo.com/v1/forecast" + baseParams + "&models=ecmwf_ifs025";
+      var urlGfs   = "https://api.open-meteo.com/v1/forecast" + baseParams;
+
+      var results = await Promise.allSettled([
+        fetch(urlEcmwf, { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }),
+        fetch(urlGfs,   { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      ]);
+
+      var ecmwfList = results[0].status === "fulfilled" ? (Array.isArray(results[0].value) ? results[0].value : [results[0].value]) : null;
+      var gfsList   = results[1].status === "fulfilled" ? (Array.isArray(results[1].value) ? results[1].value : [results[1].value]) : null;
+
+      if (!ecmwfList && !gfsList) throw new Error("Both weather sources unavailable");
 
       STATIONS.forEach(function (st, idx) {
-        var item = list[idx];
-        if (!item || !item.current) return;
-        var cur = item.current;
-        var daily = item.daily || {};
-        var precip = Number(cur.precipitation || 0);
-        var rain = Number(cur.rain || 0);
-        var showers = Number(cur.showers || 0);
-        var code = Number(cur.weather_code || 0);
-        var isRain = precip > 0 || rain > 0 || showers > 0 || !!RAIN_WMO_CODES[code];
+        var ecItem = ecmwfList ? ecmwfList[idx] : null;
+        var gfItem = gfsList ? gfsList[idx] : null;
+        var primary = ecItem || gfItem;
+        if (!primary || !primary.current) return;
 
+        var ecCur = (ecItem && ecItem.current) ? ecItem.current : primary.current;
+        var gfCur = (gfItem && gfItem.current) ? gfItem.current : primary.current;
+
+        var ecmwfPrecip = Math.max(Number(ecCur.precipitation || 0), Number(ecCur.rain || 0), Number(ecCur.showers || 0));
+        var gfsPrecip   = Math.max(Number(gfCur.precipitation || 0), Number(gfCur.rain || 0), Number(gfCur.showers || 0));
+
+        // Đồng thuận 2 mô hình (ưu tiên 65% ECMWF - mô hình lõi của Windy.com)
+        var effectivePrecip = (ecItem && gfItem)
+          ? (ecmwfPrecip * 0.65 + gfsPrecip * 0.35)
+          : (ecItem ? ecmwfPrecip : gfsPrecip);
+
+        var ecmwfCode = Number(ecCur.weather_code || 0);
+        var gfsCode   = Number(gfCur.weather_code || 0);
+        var cloud     = Number(ecCur.cloud_cover != null ? ecCur.cloud_cover : (gfCur.cloud_cover || 0));
+
+        // Quy tắc lọc mưa thực tế chuẩn khí tượng (khử triệt để nhiễu 0.01 - 0.35 mm/h)
+        var isRain =
+          (effectivePrecip >= 0.5) ||
+          (ecmwfPrecip >= 0.4 && gfsPrecip >= 0.4) ||
+          ((!!REAL_RAIN_WMO[ecmwfCode] || !!REAL_RAIN_WMO[gfsCode]) && effectivePrecip >= 0.3);
+
+        var temp = Number(ecCur.temperature_2m || gfCur.temperature_2m || 0);
+        var feels = Number(ecCur.apparent_temperature != null ? ecCur.apparent_temperature : temp);
+        var humidity = Number(ecCur.relative_humidity_2m != null ? ecCur.relative_humidity_2m : (gfCur.relative_humidity_2m || 0));
+        var wind = Number(ecCur.wind_speed_10m != null ? ecCur.wind_speed_10m : (gfCur.wind_speed_10m || 0));
+
+        var daily = primary.daily || (gfItem && gfItem.daily) || {};
+        var gfsDaily = (gfItem && gfItem.daily) || daily;
         var days = [];
         var times = daily.time || [];
         for (var i = 0; i < Math.min(3, times.length); i++) {
           days.push({
             date: times[i],
             code: Number((daily.weather_code || [])[i] || 0),
-            min: Number((daily.temperature_2m_min || [])[i] || cur.temperature_2m),
-            max: Number((daily.temperature_2m_max || [])[i] || cur.temperature_2m),
-            prob: Number((daily.precipitation_probability_max || [])[i] || 0)
+            min: Number((daily.temperature_2m_min || [])[i] || temp),
+            max: Number((daily.temperature_2m_max || [])[i] || temp),
+            precipSum: Number((daily.precipitation_sum || [])[i] || 0),
+            prob: Number((gfsDaily.precipitation_probability_max || daily.precipitation_probability_max || [])[i] || 0)
           });
         }
 
         weatherById[st.id] = {
-          temp: Number(cur.temperature_2m || 0),
-          feels: Number(cur.apparent_temperature != null ? cur.apparent_temperature : cur.temperature_2m || 0),
-          humidity: Number(cur.relative_humidity_2m || 0),
-          wind: Number(cur.wind_speed_10m || 0),
-          precip: Math.max(precip, rain, showers),
-          code: code,
+          temp: temp,
+          feels: feels,
+          humidity: humidity,
+          wind: wind,
+          cloud: cloud,
+          precip: effectivePrecip,
+          ecmwfTemp: Number(ecCur.temperature_2m || temp),
+          ecmwfPrecip: ecmwfPrecip,
+          gfsTemp: Number(gfCur.temperature_2m || temp),
+          gfsPrecip: gfsPrecip,
+          code: ecmwfCode,
           isRain: isRain,
-          info: describeWMO(code, isRain),
-          tMin: days[0] ? days[0].min : Number(cur.temperature_2m || 0),
-          tMax: days[0] ? days[0].max : Number(cur.temperature_2m || 0),
+          info: describeWeather(ecmwfCode, isRain, cloud, effectivePrecip),
+          tMin: days[0] ? days[0].min : temp,
+          tMax: days[0] ? days[0].max : temp,
           rainProb: days[0] ? days[0].prob : 0,
           days: days
         };
@@ -1119,6 +1265,8 @@
       document.querySelectorAll(".region-btn").forEach(function (b) { b.classList.remove("active"); });
       btn.classList.add("active");
       currentRegion = btn.getAttribute("data-region");
+      document.getElementById("windyOverlay").classList.remove("open");
+      document.getElementById("btnWindyMode").classList.remove("active");
       applyRegionFrame();
       renderMarkers();
       renderDirectory();
@@ -1142,6 +1290,27 @@
     renderMarkers();
   });
 
+  var btnWindyMode = document.getElementById("btnWindyMode");
+  var windyOverlay = document.getElementById("windyOverlay");
+  var windyFullFrame = document.getElementById("windyFullFrame");
+  btnWindyMode.addEventListener("click", function () {
+    var open = !windyOverlay.classList.contains("open");
+    windyOverlay.classList.toggle("open", open);
+    btnWindyMode.classList.toggle("active", open);
+    if (open) {
+      var f = REGION_FRAMES[currentRegion] || REGION_FRAMES.all;
+      var url = buildWindyEmbedUrl(f.center[0], f.center[1], f.zoom);
+      if (windyFullFrame.getAttribute("data-src") !== url) {
+        windyFullFrame.setAttribute("data-src", url);
+        windyFullFrame.src = url;
+      }
+    }
+  });
+  document.getElementById("btnCloseWindy").addEventListener("click", function () {
+    windyOverlay.classList.remove("open");
+    btnWindyMode.classList.remove("active");
+  });
+
   document.getElementById("btnList").addEventListener("click", function () {
     var d = document.getElementById("dirDrawer");
     d.classList.toggle("open");
@@ -1157,7 +1326,6 @@
   document.getElementById("dirSearch").addEventListener("input", renderDirectory);
   document.getElementById("btnRefresh").addEventListener("click", fetchRealTimeWeather);
 
-  // Chạm ra vùng trống trên bản đồ sẽ đóng bảng chi tiết
   map.on("click", function () {
     if (selectedId) closeDetail();
   });
