@@ -1,34 +1,11 @@
-# Bản Đồ Cảnh Báo Thời Tiết Cực Đoan Việt Nam (GIS Web App)
+# 📺 Dự Báo Thời Tiết Việt Nam — Bản Tin Truyền Hình Trực Tiếp
 
-Hệ thống bản đồ tương tác Web GIS cảnh báo thời tiết cực đoan trên toàn quốc, đồng bộ trực tiếp với Google Sheet và hỗ trợ phát thanh viên truyền hình (TV News Broadcast).
+Ứng dụng web hiển thị **thời tiết Việt Nam theo thời gian thực** theo phong cách chương trình **Dự báo Thời tiết trên TiVi**, thiết kế độ tương phản cao, chữ rõ nét dễ đọc trên cả máy tính và điện thoại.
 
-## 🚀 Hướng Dẫn Xuất Bản Lên GitHub Pages (1-Click)
+## Truy cập trực tuyến
+- **GitHub Pages:** https://robin148148.github.io/thoitiet-daily/
 
-1. **Tạo Repository mới trên GitHub**:
-   - Truy cập https://github.com/new
-   - Đặt tên Repository (ví dụ: `thoi-tiet-viet-nam`).
-   - Chọn chế độ: **Public** (Công khai).
-   - Nhấn **Create repository**.
-
-2. **Tải tệp lên thư mục gốc (Root)**:
-   - Trong trang repo vừa tạo, chọn **Add file** ➔ **Upload files**.
-   - Kéo thả trực tiếp 3 tệp: `index.html`, `.nojekyll`, `README.md` (Lưu ý: giải nén file zip trước và kéo thả file lẻ, không tải file .zip lên).
-   - Nhấn nút xanh **Commit changes**.
-
-3. **Kích hoạt GitHub Pages**:
-   - Vào **Settings** của repository ➔ Chọn mục **Pages** ở thanh menu bên trái.
-   - Tại mục **Build and deployment** > **Source**: Chọn **Deploy from a branch**.
-   - Tại mục **Branch**: Chọn `main` (hoặc `master`), thư mục `/ (root)`.
-   - Nhấn **Save**.
-
-4. **Truy cập**:
-   - Đường link chính thức có định dạng: `https://<ten-user>.github.io/<ten-repo>/`
-
----
-
-## 🎙️ Lưu Ý Về Giọng Đọc Phát Thanh Viên Tiếng Việt Trên Máy Tính (PC Desktop)
-
-- **Trên Điện thoại (iOS / Android)**: Tích hợp sẵn 100% giọng tiếng Việt chuẩn (Linh, Mai, Google tiếng Việt).
-- **Trên Máy tính (PC / Laptop)**:
-  - Khuyên dùng **Microsoft Edge** (trình duyệt mặc định có sẵn trên Windows 10 và Windows 11): Edge tích hợp sẵn bộ giọng trí tuệ nhân tạo **Microsoft Hoài My (Chuẩn VTV ⭐)** và **Nam Minh** cực kỳ tự nhiên, truyền cảm.
-  - Nếu mở bằng Google Chrome trên PC: Hệ thống đã chặn triệt để việc phát giọng tiếng Anh (Microsoft David). Bạn chỉ cần nhấp chuột phải vào tệp `index.html` ➔ chọn **Open with** ➔ chọn **Microsoft Edge** để nghe giọng phát thanh viên chuẩn VTV.
+## Tính năng chính
+- **Hiển thị nhãn trực tiếp trên bản đồ:** Gắn nhãn **`NHIỆT ĐỘ (°C)`** cùng trạng thái **`🌧️ MƯA`** hoặc **`☀️ KHÔNG MƯA`** theo thời gian thực (dữ liệu trực tiếp từ Open-Meteo API, tự động làm mới mỗi 10 phút) tại **16 vị trí trọng điểm** trải dọc Bắc – Trung – Tây Nguyên – Nam.
+- **Khung hình ổn định chuẩn TiVi:** Đã tắt hoàn toàn tính năng đọc giọng nói (TTS) và khóa tính năng zoom/kéo bản đồ để màn hình luôn cố định rõ ràng; hỗ trợ chuyển nhanh khung vùng (*Toàn quốc, Miền Bắc, Miền Trung, Tây Nguyên, Miền Nam*) và lọc nhanh điểm đang **Mưa / Không mưa**.
+- **Bảng chi tiết & thanh chạy chữ (TV Ticker):** Chạm vào bất kỳ tỉnh/thành nào để xem nhiệt độ hiện tại, nhiệt độ thấp/cao nhất trong ngày, lượng mưa (`mm`), độ ẩm (`%`), tốc độ gió (`km/h`) và dự báo 3 ngày tới.
