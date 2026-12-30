@@ -287,12 +287,110 @@
   }
   .wx-tag.is-rain {
     border-color: #38bdf8;
-    background: rgba(7, 34, 68, 0.96);
+    background: rgba(7, 34, 68, 0.97);
+    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.45), 0 4px 14px rgba(0, 0, 0, 0.65);
   }
   .wx-tag.is-soon {
     border-color: #f59e0b;
-    background: rgba(54, 32, 6, 0.95);
+    background: rgba(54, 32, 6, 0.96);
+    box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.38), 0 4px 14px rgba(0, 0, 0, 0.62);
   }
+
+  /* Floating Quick Bar (Always visible on Map: Directory trigger + Live Rain Chips) */
+  .map-quickbar {
+    position: absolute;
+    top: 10px;
+    left: 12px;
+    right: 12px;
+    z-index: 520;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    pointer-events: none;
+  }
+  .quick-dir-btn {
+    pointer-events: auto;
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #1d4ed8;
+    color: #ffffff;
+    border: 2px solid #93c5fd;
+    border-radius: 10px;
+    padding: 7px 12px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+  }
+  .quick-dir-btn:hover { background: #2563eb; }
+  .rain-chips-wrap {
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    max-width: calc(100% - 210px);
+    padding: 2px 0;
+  }
+  .rain-chips-wrap::-webkit-scrollbar { display: none; }
+  .rain-chip {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 9px;
+    border-radius: 999px;
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 800;
+    cursor: pointer;
+    border: 1.5px solid transparent;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+    white-space: nowrap;
+  }
+  .rain-chip.rain { background: rgba(2, 132, 199, 0.95); color: #ffffff; border-color: #7dd3fc; }
+  .rain-chip.soon { background: rgba(217, 119, 6, 0.95); color: #ffffff; border-color: #fde68a; }
+  .rain-chip:hover { transform: translateY(-1px); }
+
+  .dir-group-hdr {
+    font-size: 11px;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 6px 8px 4px;
+    margin-top: 4px;
+    border-radius: 6px;
+    color: #fde047;
+    background: rgba(15, 48, 107, 0.65);
+  }
+  .dir-group-hdr.rain { color: #7dd3fc; background: rgba(2, 132, 199, 0.28); }
+  .dir-group-hdr.soon { color: #fde68a; background: rgba(217, 119, 6, 0.25); }
+  .dir-quick-filters {
+    display: flex;
+    gap: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-top: 6px;
+  }
+  .dir-quick-filters::-webkit-scrollbar { display: none; }
+  .dir-qf-btn {
+    flex: 0 0 auto;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 8px;
+    border-radius: 6px;
+    border: 1px solid #3b63ad;
+    background: #102a59;
+    color: #cbd5e1;
+    cursor: pointer;
+  }
+  .dir-qf-btn.active { background: var(--tv-gold); color: #07142b; border-color: #fef08a; }
   .wx-tag:hover {
     transform: scale(1.07);
     z-index: 850 !important;
@@ -729,6 +827,17 @@
       flex-shrink: 0;
       touch-action: manipulation;
     }
+    .map-quickbar {
+      top: 6px;
+      left: 6px;
+      right: 6px;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 5px;
+    }
+    .quick-dir-btn { padding: 6px 10px; font-size: 12px; }
+    .rain-chips-wrap { max-width: 100%; width: 100%; }
+    .rain-chip { font-size: 11px; padding: 4px 8px; }
     .map-legend {
       left: 6px;
       right: 6px;
@@ -839,6 +948,10 @@
   <section class="map-wrap" aria-label="Bản đồ thời tiết Việt Nam">
     <div id="map"></div>
     <div class="map-vignette"></div>
+    <div class="map-quickbar" id="mapQuickbar">
+      <button class="quick-dir-btn" id="btnQuickDir" type="button">📋 Chọn địa phương (60) ▾</button>
+      <div class="rain-chips-wrap" id="rainChipsWrap"></div>
+    </div>
     <div class="map-legend">
       <span class="legend-item"><span class="dot-rain"></span>ĐANG MƯA (<span id="countRain">0</span>)</span>
       <span class="legend-item"><span class="dot-soon"></span>SẮP MƯA 6H (<span id="countSoon">0</span>)</span>
@@ -864,6 +977,15 @@
     </div>
     <div class="dir-search-wrap">
       <input id="dirSearch" type="search" autocomplete="off" placeholder="Tìm tỉnh/thành, đèo, đảo (VD: Tuy Hòa, Sa Pa, Măng Đen...)" />
+      <div class="dir-quick-filters" id="dirQuickFilters">
+        <button class="dir-qf-btn active" data-df="all" type="button">Tất cả (60)</button>
+        <button class="dir-qf-btn" data-df="rain" type="button">🌧️ Đang mưa</button>
+        <button class="dir-qf-btn" data-df="soon" type="button">🌦️ Sắp mưa</button>
+        <button class="dir-qf-btn" data-df="bac" type="button">Bắc</button>
+        <button class="dir-qf-btn" data-df="trung" type="button">Trung</button>
+        <button class="dir-qf-btn" data-df="taynguyen" type="button">Tây Nguyên</button>
+        <button class="dir-qf-btn" data-df="nam" type="button">Nam</button>
+      </div>
     </div>
     <div class="dir-list" id="dirList"></div>
   </aside>
@@ -1109,7 +1231,8 @@
       var w = weatherById[st.id];
       if (w && currentWxFilter !== "all" && w.state !== currentWxFilter) return false;
       if (currentRegion === "all" && currentWxFilter === "all" && !showAllOnNation) {
-        return st.hub || st.id === selectedId;
+        // LUÔN hiển thị mọi địa phương ĐANG MƯA hoặc SẮP MƯA 6H trên nền bản đồ
+        return st.hub || (w && (w.state === "rain" || w.state === "soon")) || st.id === selectedId;
       }
       return true;
     });
@@ -1287,7 +1410,7 @@
 
       var mk = L.marker([st.lat, st.lon], {
         icon: icon,
-        zIndexOffset: st.id === selectedId ? 900 : (state === "rain" ? 300 : (state === "soon" ? 200 : 100))
+        zIndexOffset: st.id === selectedId ? 900 : (state === "rain" ? 550 : (state === "soon" ? 420 : 100))
       }).addTo(map);
 
       mk.on("click", function () {
@@ -1298,13 +1421,55 @@
     });
   }
 
+  var dirFilterMode = "all";
+
+  function renderRainChips() {
+    var wrap = document.getElementById("rainChipsWrap");
+    if (!wrap) return;
+    var active = STATIONS.filter(function (st) {
+      var w = weatherById[st.id];
+      return w && (w.state === "rain" || w.state === "soon");
+    }).sort(function (a, b) {
+      var wa = weatherById[a.id], wb = weatherById[b.id];
+      if (wa.state !== wb.state) return wa.state === "rain" ? -1 : 1;
+      return wb.rainProb - wa.rainProb;
+    });
+
+    if (!active.length) {
+      wrap.innerHTML = "";
+      return;
+    }
+
+    wrap.innerHTML = active.map(function (st) {
+      var w = weatherById[st.id];
+      var ico = w.state === "rain" ? "🌧️" : "🌦️";
+      var tag = w.state === "rain" ? "Đang mưa" : "Sắp mưa";
+      return '<button class="rain-chip ' + w.state + '" data-id="' + st.id + '" type="button">' +
+        ico + ' ' + st.short + ' (' + tag + ')</button>';
+    }).join("");
+
+    wrap.querySelectorAll(".rain-chip").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var id = btn.getAttribute("data-id");
+        var st = STATIONS.find(function (s) { return s.id === id; });
+        if (st) map.setView([st.lat, st.lon], Math.max(map.getZoom(), 8), { animate: true });
+        openDetail(id);
+      });
+    });
+  }
+
   function renderDirectory() {
     var q = stripVN(document.getElementById("dirSearch").value.trim());
     var listEl = document.getElementById("dirList");
     var filtered = STATIONS.filter(function (st) {
-      if (currentRegion !== "all" && st.region !== currentRegion) return false;
       var w = weatherById[st.id];
-      if (w && currentWxFilter !== "all" && w.state !== currentWxFilter) return false;
+      if (dirFilterMode === "rain" && (!w || w.state !== "rain")) return false;
+      if (dirFilterMode === "soon" && (!w || w.state !== "soon")) return false;
+      if (["bac", "trung", "taynguyen", "nam"].indexOf(dirFilterMode) >= 0 && st.region !== dirFilterMode) return false;
+      if (dirFilterMode === "all") {
+        if (currentRegion !== "all" && st.region !== currentRegion) return false;
+        if (w && currentWxFilter !== "all" && w.state !== currentWxFilter) return false;
+      }
       if (q && stripVN(st.name + " " + st.short + " " + st.regionName).indexOf(q) < 0) return false;
       return true;
     });
@@ -1314,7 +1479,7 @@
       return;
     }
 
-    listEl.innerHTML = filtered.map(function (st) {
+    function rowHtml(st) {
       var w = weatherById[st.id];
       var tempTxt = w ? Math.round(w.temp) + "°C" : "--°C";
       var icoTxt = w ? w.info.icon : "⛅";
@@ -1324,8 +1489,8 @@
         : (state === "soon" ? '<span class="st-pill soon">🌦️ SẮP MƯA</span>' : '');
       var subExtra = "";
       if (w) {
-        if (state === "rain") subExtra = " • " + w.precip.toFixed(1) + " mm/h";
-        else if (state === "soon") subExtra = " • 6h tới ~" + w.next6hRain.toFixed(1) + " mm";
+        if (state === "rain") subExtra = " • " + w.precip.toFixed(1) + " mm/h (" + w.rainProb + "%)";
+        else if (state === "soon") subExtra = " • 6h tới ~" + w.next6hRain.toFixed(1) + " mm (" + w.rainProb + "%)";
         else subExtra = " • Đồng thuận: " + w.agreement;
       }
       return (
@@ -1343,14 +1508,38 @@
           '</div>' +
         '</div>'
       );
+    }
+
+    // Nhóm rõ ràng: ĐANG MƯA -> SẮP MƯA 6H -> Theo 4 vùng miền
+    var groups = [
+      { key: "rain", title: "🌧️ Đang có mưa", cls: "rain", items: [] },
+      { key: "soon", title: "🌦️ Sắp có mưa trong 6 giờ tới", cls: "soon", items: [] },
+      { key: "bac", title: "📍 Miền Bắc", cls: "", items: [] },
+      { key: "trung", title: "📍 Miền Trung", cls: "", items: [] },
+      { key: "taynguyen", title: "📍 Tây Nguyên", cls: "", items: [] },
+      { key: "nam", title: "📍 Miền Nam", cls: "", items: [] }
+    ];
+    var gMap = {};
+    groups.forEach(function (g) { gMap[g.key] = g; });
+
+    filtered.forEach(function (st) {
+      var w = weatherById[st.id];
+      if (w && w.state === "rain") gMap.rain.items.push(st);
+      else if (w && w.state === "soon") gMap.soon.items.push(st);
+      else if (gMap[st.region]) gMap[st.region].items.push(st);
+    });
+
+    listEl.innerHTML = groups.filter(function (g) { return g.items.length > 0; }).map(function (g) {
+      return '<div class="dir-group-hdr ' + g.cls + '">' + g.title + ' (' + g.items.length + ')</div>' +
+        g.items.map(rowHtml).join("");
     }).join("");
 
     listEl.querySelectorAll(".station-row").forEach(function (row) {
       row.addEventListener("click", function () {
         var id = row.getAttribute("data-id");
         var st = STATIONS.find(function (s) { return s.id === id; });
-        if (st) map.panTo([st.lat, st.lon], { animate: true });
-        if (window.innerWidth <= 760) {
+        if (st) map.setView([st.lat, st.lon], Math.max(map.getZoom(), 8), { animate: true });
+        if (window.innerWidth <= 1024) {
           document.getElementById("dirDrawer").classList.remove("open");
         }
         openDetail(id);
@@ -1669,6 +1858,7 @@
         now.toLocaleTimeString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", hour12: false });
 
       renderSummaryAndTicker();
+      renderRainChips();
       renderMarkers();
       renderDirectory();
       if (selectedId) openDetail(selectedId);
@@ -1731,13 +1921,23 @@
     btnWindyMode.classList.remove("active");
   });
 
-  document.getElementById("btnList").addEventListener("click", function () {
+  function toggleDirectory() {
     var d = document.getElementById("dirDrawer");
     d.classList.toggle("open");
     if (d.classList.contains("open")) {
       renderDirectory();
-      document.getElementById("dirSearch").focus();
+      if (window.innerWidth > 760) document.getElementById("dirSearch").focus();
     }
+  }
+  document.getElementById("btnList").addEventListener("click", toggleDirectory);
+  document.getElementById("btnQuickDir").addEventListener("click", toggleDirectory);
+  document.querySelectorAll(".dir-qf-btn").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      document.querySelectorAll(".dir-qf-btn").forEach(function (b) { b.classList.remove("active"); });
+      btn.classList.add("active");
+      dirFilterMode = btn.getAttribute("data-df");
+      renderDirectory();
+    });
   });
   document.getElementById("btnCloseDir").addEventListener("click", function () {
     document.getElementById("dirDrawer").classList.remove("open");
@@ -1745,6 +1945,11 @@
   document.getElementById("btnCloseDetail").addEventListener("click", closeDetail);
   document.getElementById("dirSearch").addEventListener("input", renderDirectory);
   document.getElementById("btnRefresh").addEventListener("click", fetchRealTimeWeather);
+
+  // Trên màn hình máy tính rộng, mở sẵn danh sách 60 địa phương bên trái để người dùng chọn ngay
+  if (window.innerWidth >= 1180) {
+    document.getElementById("dirDrawer").classList.add("open");
+  }
 
   map.on("click", function () {
     if (selectedId) closeDetail();
