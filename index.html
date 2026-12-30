@@ -980,11 +980,18 @@
       document.getElementById("dMinMax").textContent =
         "Hôm nay: Thấp nhất " + Math.round(w.tMin) + "°C — Cao nhất " + Math.round(w.tMax) + "°C";
 
+      var agreeColor = w.agreement === "Cao" ? "#4ade80" : (w.agreement === "Trung bình" ? "#facc15" : "#f87171");
       document.getElementById("dModelCompare").innerHTML =
-        "<strong>Đối chiếu 2 nguồn chuẩn:</strong><br>" +
-        "• <strong>ECMWF (Windy):</strong> " + w.ecmwfTemp.toFixed(1) + "°C • Mưa " + w.ecmwfPrecip.toFixed(2) + " mm/h<br>" +
-        "• <strong>GFS/Open-Meteo:</strong> " + w.gfsTemp.toFixed(1) + "°C • Mưa " + w.gfsPrecip.toFixed(2) + " mm/h" +
-        (w.isRain ? "" : " <span style='color:#4ade80;'>(Khử nhiễu &lt; 0.5 mm → Không mưa)</span>");
+        "<strong>Đối chiếu 4 mô hình toàn cầu (chuẩn weather-mcp):</strong> " +
+        "<span style='color:" + agreeColor + ";font-weight:700;'>Đồng thuận: " + w.agreement + "</span><br>" +
+        "• <strong>ECMWF:</strong> " + w.ecmwfTemp.toFixed(1) + "°C • Mưa " + w.ecmwfPrecip.toFixed(2) + " mm/h<br>" +
+        "• <strong>GFS:</strong> " + w.gfsTemp.toFixed(1) + "°C • Mưa " + w.gfsPrecip.toFixed(2) + " mm/h" +
+        (w.iconTemp != null ? "<br>• <strong>ICON (Đức):</strong> " + w.iconTemp.toFixed(1) + "°C • Mưa " + w.iconPrecip.toFixed(2) + " mm/h" : "") +
+        (w.gemTemp != null ? "<br>• <strong>GEM (Canada):</strong> " + w.gemTemp.toFixed(1) + "°C • Mưa " + w.gemPrecip.toFixed(2) + " mm/h" : "") +
+        "<br>• <strong>Mưa:</strong> " + w.rainModelCount + "/" + w.modelCount + " mô hình báo mưa" +
+        (w.windGust ? " • <strong>Gió giật:</strong> " + Math.round(w.windGust) + " km/h" : "") +
+        (w.isRain ? "" : " <span style='color:#4ade80;'>(Khử nhiễu &lt; 0.5 mm → Không mưa)</span>") +
+        "<br><span style='opacity:0.75;font-size:11px;'>Tham khảo kỹ thuật từ Open-Meteo, không thay cảnh báo chính thức NCHMF.</span>";
 
       document.getElementById("dPrecip").textContent = (w.isRain ? w.precip.toFixed(1) : "0.0") + " mm/h";
       document.getElementById("dProb").textContent = w.rainProb + "%";
@@ -1159,39 +1166,67 @@
       var baseParams =
         "?latitude=" + lats +
         "&longitude=" + lons +
-        "&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,rain,showers,weather_code,cloud_cover,wind_speed_10m" +
-        "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max" +
+        "&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,rain,showers,weather_code,cloud_cover,wind_speed_10m,wind_gusts_10m" +
+        "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_gusts_10m_max" +
         "&timezone=Asia%2FHo_Chi_Minh&forecast_days=3";
 
       var urlEcmwf = "https://api.open-meteo.com/v1/forecast" + baseParams + "&models=ecmwf_ifs025";
-      var urlGfs   = "https://api.open-meteo.com/v1/forecast" + baseParams;
+      var urlGfs   = "https://api.open-meteo.com/v1/forecast" + baseParams + "&models=gfs_seamless";
+      var urlIcon  = "https://api.open-meteo.com/v1/forecast" + baseParams + "&models=icon_seamless";
+      var urlGem   = "https://api.open-meteo.com/v1/forecast" + baseParams + "&models=gem_seamless";
 
       var results = await Promise.allSettled([
         fetch(urlEcmwf, { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }),
-        fetch(urlGfs,   { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+        fetch(urlGfs,   { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }),
+        fetch(urlIcon,  { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }),
+        fetch(urlGem,   { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
       ]);
 
-      var ecmwfList = results[0].status === "fulfilled" ? (Array.isArray(results[0].value) ? results[0].value : [results[0].value]) : null;
-      var gfsList   = results[1].status === "fulfilled" ? (Array.isArray(results[1].value) ? results[1].value : [results[1].value]) : null;
+      function _asList(res) {
+        return res.status === "fulfilled" ? (Array.isArray(res.value) ? res.value : [res.value]) : null;
+      }
+      var ecmwfList = _asList(results[0]);
+      var gfsList   = _asList(results[1]);
+      var iconList  = _asList(results[2]);
+      var gemList   = _asList(results[3]);
 
-      if (!ecmwfList && !gfsList) throw new Error("Both weather sources unavailable");
+      if (!ecmwfList && !gfsList && !iconList && !gemList) throw new Error("All weather sources unavailable");
 
       STATIONS.forEach(function (st, idx) {
         var ecItem = ecmwfList ? ecmwfList[idx] : null;
         var gfItem = gfsList ? gfsList[idx] : null;
-        var primary = ecItem || gfItem;
+        var icItem = iconList ? iconList[idx] : null;
+        var gmItem = gemList ? gemList[idx] : null;
+        var primary = ecItem || gfItem || icItem || gmItem;
         if (!primary || !primary.current) return;
 
         var ecCur = (ecItem && ecItem.current) ? ecItem.current : primary.current;
         var gfCur = (gfItem && gfItem.current) ? gfItem.current : primary.current;
+        var icCur = (icItem && icItem.current) ? icItem.current : null;
+        var gmCur = (gmItem && gmItem.current) ? gmItem.current : null;
 
-        var ecmwfPrecip = Math.max(Number(ecCur.precipitation || 0), Number(ecCur.rain || 0), Number(ecCur.showers || 0));
-        var gfsPrecip   = Math.max(Number(gfCur.precipitation || 0), Number(gfCur.rain || 0), Number(gfCur.showers || 0));
+        function _curPrecip(c) {
+          return Math.max(Number(c.precipitation || 0), Number(c.rain || 0), Number(c.showers || 0));
+        }
+        var ecmwfPrecip = _curPrecip(ecCur);
+        var gfsPrecip   = _curPrecip(gfCur);
+        var iconPrecip  = icCur ? _curPrecip(icCur) : 0;
+        var gemPrecip   = gmCur ? _curPrecip(gmCur) : 0;
 
-        // Đồng thuận 2 mô hình (ưu tiên 65% ECMWF - mô hình lõi của Windy.com)
-        var effectivePrecip = (ecItem && gfItem)
-          ? (ecmwfPrecip * 0.65 + gfsPrecip * 0.35)
-          : (ecItem ? ecmwfPrecip : gfsPrecip);
+        var activeCurs = [ecItem && ecItem.current, gfItem && gfItem.current, icCur, gmCur].filter(Boolean);
+        var temps = activeCurs.map(function (c) { return Number(c.temperature_2m || 0); });
+        var precips = activeCurs.map(_curPrecip);
+        var rainModelCount = precips.filter(function (p) { return p >= 0.4; }).length;
+        var tempSpread = temps.length > 1 ? (Math.max.apply(null, temps) - Math.min.apply(null, temps)) : 0;
+        var agreement = (tempSpread <= 2.0 && (rainModelCount === 0 || rainModelCount >= activeCurs.length - 1))
+          ? "Cao"
+          : (tempSpread <= 3.5 ? "Trung bình" : "Thấp");
+
+        // Đồng thuận đa mô hình (ưu tiên 55% ECMWF + trung bình các mô hình còn lại)
+        var avgOther = precips.length > 1
+          ? precips.slice(1).reduce(function (a, b) { return a + b; }, 0) / (precips.length - 1)
+          : ecmwfPrecip;
+        var effectivePrecip = ecItem ? (ecmwfPrecip * 0.55 + avgOther * 0.45) : avgOther;
 
         var ecmwfCode = Number(ecCur.weather_code || 0);
         var gfsCode   = Number(gfCur.weather_code || 0);
@@ -1200,13 +1235,14 @@
         // Quy tắc lọc mưa thực tế chuẩn khí tượng (khử triệt để nhiễu 0.01 - 0.35 mm/h)
         var isRain =
           (effectivePrecip >= 0.5) ||
-          (ecmwfPrecip >= 0.4 && gfsPrecip >= 0.4) ||
+          (rainModelCount >= 2 && effectivePrecip >= 0.35) ||
           ((!!REAL_RAIN_WMO[ecmwfCode] || !!REAL_RAIN_WMO[gfsCode]) && effectivePrecip >= 0.3);
 
         var temp = Number(ecCur.temperature_2m || gfCur.temperature_2m || 0);
         var feels = Number(ecCur.apparent_temperature != null ? ecCur.apparent_temperature : temp);
         var humidity = Number(ecCur.relative_humidity_2m != null ? ecCur.relative_humidity_2m : (gfCur.relative_humidity_2m || 0));
         var wind = Number(ecCur.wind_speed_10m != null ? ecCur.wind_speed_10m : (gfCur.wind_speed_10m || 0));
+        var windGust = Number(ecCur.wind_gusts_10m != null ? ecCur.wind_gusts_10m : (gfCur.wind_gusts_10m || 0));
 
         var daily = primary.daily || (gfItem && gfItem.daily) || {};
         var gfsDaily = (gfItem && gfItem.daily) || daily;
@@ -1228,12 +1264,20 @@
           feels: feels,
           humidity: humidity,
           wind: wind,
+          windGust: windGust,
           cloud: cloud,
           precip: effectivePrecip,
           ecmwfTemp: Number(ecCur.temperature_2m || temp),
           ecmwfPrecip: ecmwfPrecip,
           gfsTemp: Number(gfCur.temperature_2m || temp),
           gfsPrecip: gfsPrecip,
+          iconTemp: icCur ? Number(icCur.temperature_2m || temp) : null,
+          iconPrecip: iconPrecip,
+          gemTemp: gmCur ? Number(gmCur.temperature_2m || temp) : null,
+          gemPrecip: gemPrecip,
+          rainModelCount: rainModelCount,
+          modelCount: activeCurs.length,
+          agreement: agreement,
           code: ecmwfCode,
           isRain: isRain,
           info: describeWeather(ecmwfCode, isRain, cloud, effectivePrecip),
