@@ -703,39 +703,103 @@
   .leaflet-control-attribution a { color: #93c5fd !important; }
 
   @media (max-width: 760px) {
-    .tv-header { padding: 6px 9px; gap: 5px; }
-    .tv-btn { padding: 5px 8px; font-size: 11.5px; }
-    .map-legend { left: 8px; bottom: 8px; padding: 6px 9px; font-size: 11px; gap: 7px; }
+    .tv-header {
+      padding: 6px 8px;
+      gap: 5px;
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .tv-brand { gap: 7px; }
+    .live-pill { font-size: 10px; padding: 3px 7px; }
+    .tv-title { font-size: 14px; }
+    .tv-clock { font-size: 11px; }
+    .tv-controls {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      gap: 5px;
+      padding-bottom: 2px;
+    }
+    .tv-controls::-webkit-scrollbar { display: none; }
+    .ctrl-group { flex-wrap: nowrap; flex-shrink: 0; }
+    .tv-btn {
+      padding: 6px 9px;
+      font-size: 11.5px;
+      flex-shrink: 0;
+      touch-action: manipulation;
+    }
+    .map-legend {
+      left: 6px;
+      right: 6px;
+      bottom: 6px;
+      padding: 5px 8px;
+      font-size: 10.5px;
+      gap: 8px;
+      justify-content: center;
+    }
     .legend-hint { display: none; }
-    .wx-tag { min-width: 82px; padding: 2.5px 5px; }
-    .wx-city { font-size: 9.5px; }
+    .leaflet-bottom.leaflet-right { bottom: 38px !important; }
+    .wx-tag { min-width: 78px; padding: 2px 5px 3px; border-width: 1.5px; }
+    .wx-city { font-size: 9px; }
+    .wx-ico { font-size: 11.5px; }
     .wx-temp { font-size: 12px; }
-    .wx-status { font-size: 8px; padding: 1px 4px; }
+    .wx-status { font-size: 7.5px; padding: 1px 3.5px; }
     .detail-card {
       top: auto;
-      right: 8px;
-      left: 8px;
-      bottom: 8px;
-      width: auto;
-      max-width: none;
-      max-height: 84%;
-      padding: 12px 13px;
+      right: 0;
+      left: 0;
+      bottom: 0;
+      width: 100%;
+      max-width: 100%;
+      max-height: 78dvh;
+      border-radius: 16px 16px 0 0;
+      border-left: none;
+      border-right: none;
+      border-bottom: none;
+      padding: 12px 13px calc(14px + env(safe-area-inset-bottom, 0px));
+      overscroll-behavior: contain;
+      z-index: 660;
     }
-    .detail-city { font-size: 17px; }
-    .detail-icon, .detail-temp { font-size: 32px; }
+    .detail-city { font-size: 16.5px; }
+    .detail-icon, .detail-temp { font-size: 30px; }
+    .detail-pill { font-size: 11.5px; padding: 5px 9px; }
+    .metrics-grid { gap: 5px; }
+    .metric-box { padding: 6px 8px; }
+    .metric-label { font-size: 11px; }
+    .metric-val { font-size: 12.5px; }
+    .hourly-strip {
+      display: flex;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      gap: 5px;
+      padding-bottom: 4px;
+    }
+    .hr-box { flex: 0 0 64px; }
+    .forecast-5d {
+      display: flex;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      gap: 6px;
+      padding-bottom: 4px;
+    }
+    .day-box { flex: 0 0 82px; padding: 7px 5px; }
     .windy-mini-wrap { height: 155px; }
-    .forecast-5d { grid-template-columns: repeat(5, 1fr); gap: 3px; }
     .dir-drawer {
-      top: 8px;
-      left: 8px;
-      right: 8px;
-      width: auto;
-      max-width: none;
-      max-height: calc(100% - 16px);
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      width: 100%;
+      max-width: 100%;
+      max-height: 100%;
+      border-radius: 0;
+      border: none;
+      z-index: 680;
     }
-    .tv-ticker { height: 32px; }
-    .ticker-badge { font-size: 10.5px; padding: 0 8px; }
-    .ticker-content { font-size: 12px; }
+    .tv-ticker { height: 30px; }
+    .ticker-badge { font-size: 10px; padding: 0 8px; }
+    .ticker-content { font-size: 11.5px; }
   }
 </style>
 </head>
@@ -1088,14 +1152,15 @@
     if (w) {
       var pill = document.getElementById("dPill");
       if (w.state === "rain") {
+        pill.style.display = "inline-block";
         pill.textContent = "🌧️ ĐANG MƯA";
         pill.className = "detail-pill rain";
       } else if (w.state === "soon") {
+        pill.style.display = "inline-block";
         pill.textContent = "🌦️ SẮP MƯA (6H)";
         pill.className = "detail-pill soon";
       } else {
-        pill.textContent = "☀️ TẠNH RÁO";
-        pill.className = "detail-pill dry";
+        pill.style.display = "none";
       }
 
       document.getElementById("dIcon").textContent = w.info.icon;
@@ -1196,7 +1261,9 @@
       var tempTxt = w ? Math.round(w.temp) + "°C" : "--°C";
       var icoTxt = w ? w.info.icon : "⛅";
       var state = w ? w.state : "dry";
-      var statusTxt = state === "rain" ? "ĐANG MƯA" : (state === "soon" ? "SẮP MƯA" : "TẠNH RÁO");
+      var statusBadge = state === "rain"
+        ? '<span class="wx-status rain">ĐANG MƯA</span>'
+        : (state === "soon" ? '<span class="wx-status soon">SẮP MƯA</span>' : '');
       var cls = "wx-tag is-" + state + (st.id === selectedId ? " selected" : "");
 
       var html =
@@ -1207,7 +1274,7 @@
           '</div>' +
           '<div class="wx-bottom">' +
             '<span class="wx-temp">' + tempTxt + '</span>' +
-            '<span class="wx-status ' + state + '">' + statusTxt + '</span>' +
+            statusBadge +
           '</div>' +
         '</div>';
 
@@ -1252,7 +1319,9 @@
       var tempTxt = w ? Math.round(w.temp) + "°C" : "--°C";
       var icoTxt = w ? w.info.icon : "⛅";
       var state = w ? w.state : "dry";
-      var pillTxt = state === "rain" ? "🌧️ ĐANG MƯA" : (state === "soon" ? "🌦️ SẮP MƯA" : "☀️ TẠNH RÁO");
+      var pillHtml = state === "rain"
+        ? '<span class="st-pill rain">🌧️ ĐANG MƯA</span>'
+        : (state === "soon" ? '<span class="st-pill soon">🌦️ SẮP MƯA</span>' : '');
       var subExtra = "";
       if (w) {
         if (state === "rain") subExtra = " • " + w.precip.toFixed(1) + " mm/h";
@@ -1270,7 +1339,7 @@
           '</div>' +
           '<div class="st-right">' +
             '<span class="st-temp">' + tempTxt + '</span>' +
-            '<span class="st-pill ' + state + '">' + pillTxt + '</span>' +
+            pillHtml +
           '</div>' +
         '</div>'
       );
@@ -1305,12 +1374,13 @@
     var parts = STATIONS.map(function (st) {
       var w = weatherById[st.id];
       if (!w) return st.short + ": --°C";
-      var stSpan = w.state === "rain"
-        ? '<span class="tk-rain">🌧️ ĐANG MƯA (' + w.precip.toFixed(1) + 'mm/h)</span>'
-        : (w.state === "soon"
-          ? '<span class="tk-soon">🌦️ SẮP MƯA 6H (~' + w.next6hRain.toFixed(1) + 'mm)</span>'
-          : '<span class="tk-dry">☀️ TẠNH RÁO</span>');
-      return st.short + ' <span class="tk-temp">' + Math.round(w.temp) + '°C</span> — ' + stSpan;
+      if (w.state === "rain") {
+        return st.short + ' <span class="tk-temp">' + Math.round(w.temp) + '°C</span> — <span class="tk-rain">🌧️ ĐANG MƯA (' + w.precip.toFixed(1) + 'mm/h)</span>';
+      }
+      if (w.state === "soon") {
+        return st.short + ' <span class="tk-temp">' + Math.round(w.temp) + '°C</span> — <span class="tk-soon">🌦️ SẮP MƯA 6H (~' + w.next6hRain.toFixed(1) + 'mm)</span>';
+      }
+      return st.short + ' <span class="tk-temp">' + Math.round(w.temp) + '°C</span>';
     });
     document.getElementById("tickerContent").innerHTML =
       "60 ĐỊA PHƯƠNG (4 MÔ HÌNH ECMWF·GFS·ICON·GEM): ĐANG MƯA " + rainCount + " • SẮP MƯA 6H " + soonCount + " • TẠNH RÁO " + dryCount +
@@ -1343,21 +1413,31 @@
     var dTimes = daily.time || [];
     var curIdx = findCurrentHourIndex(hTimes, cur.time);
 
+    // Bao gồm cả mưa phùn gió mùa Đông Bắc (51, 53, 55) lẫn mưa rào/dông (61-99)
+    var RAIN_WMO_ALL = { 51:1, 53:1, 55:1, 56:1, 57:1, 61:1, 63:1, 65:1, 66:1, 67:1, 80:1, 81:1, 82:1, 95:1, 96:1, 99:1 };
+
     // Lấy dữ liệu đối chiếu từ cả 4 mô hình (ECMWF, GFS, ICON, GEM)
     var modelDetails = [];
     var weightedCurRain = 0, totalW = 0;
+    var maxCurModelRain = 0;
+    var maxCurModelProb = 0;
     var curRainModels = 0, todayRainModels = 0;
     var next6hRainModels = 0;
+    var maxNext6hModelRain = 0;
     var dayRainsToday = [];
     var dayTmaxToday = [];
 
     MODELS.forEach(function (m) {
       var hPrec = hourly["precipitation_" + m.key] || [];
+      var hWmo  = hourly["weather_code_" + m.key] || [];
+      var hProb = hourly["precipitation_probability_" + m.key] || [];
       var hTemp = hourly["temperature_2m_" + m.key] || [];
       var dPrec = daily["precipitation_sum_" + m.key] || [];
       var dTmax = daily["temperature_2m_max_" + m.key] || [];
 
       var mCurRain = hPrec[curIdx] != null ? Number(hPrec[curIdx]) : null;
+      var mCurWmo  = hWmo[curIdx] != null ? Number(hWmo[curIdx]) : 0;
+      var mCurProb = hProb[curIdx] != null ? Number(hProb[curIdx]) : 0;
       var mCurTemp = hTemp[curIdx] != null ? Number(hTemp[curIdx]) : null;
       var mDayRain = dPrec[0] != null ? Number(dPrec[0]) : null;
 
@@ -1365,66 +1445,85 @@
         var rNow = mCurRain != null ? mCurRain : 0;
         var rDay = mDayRain != null ? mDayRain : 0;
         var tNow = mCurTemp != null ? mCurTemp : Number(cur.temperature_2m || 0);
-        modelDetails.push({ label: m.label, temp: tNow, curRain: rNow, dayRain: rDay });
+        modelDetails.push({ label: m.label, temp: tNow, curRain: rNow, dayRain: rDay, prob: Math.round(mCurProb), wmo: mCurWmo });
         weightedCurRain += rNow * m.weight;
         totalW += m.weight;
-        if (rNow >= 0.3) curRainModels++;
-        if (rDay >= 0.8) todayRainModels++;
+        if (rNow > maxCurModelRain) maxCurModelRain = rNow;
+        if (mCurProb > maxCurModelProb) maxCurModelProb = mCurProb;
+
+        // Mô hình xác nhận đang mưa (kể cả mưa phùn 0.1 mm/h khi có mã WMO mưa hoặc xác suất >= 45%)
+        var mIsRainNow = (rNow >= 0.30) || (rNow >= 0.08 && (!!RAIN_WMO_ALL[mCurWmo] || mCurProb >= 45));
+        if (mIsRainNow) curRainModels++;
+        if (rDay >= 0.6) todayRainModels++;
         dayRainsToday.push(rDay);
         if (dTmax[0] != null) dayTmaxToday.push(Number(dTmax[0]));
 
-        // Kiểm tra tổng mưa 6h tới cho mô hình này
+        // Kiểm tra tổng mưa & mã mưa 6 giờ tới cho mô hình này
         var r6 = 0;
+        var wmo6RainHrs = 0;
         for (var k = 1; k <= 6; k++) {
           if (hPrec[curIdx + k] != null) r6 += Number(hPrec[curIdx + k]);
+          if (hWmo[curIdx + k] != null && RAIN_WMO_ALL[Number(hWmo[curIdx + k])]) wmo6RainHrs++;
         }
-        if (r6 >= 0.8) next6hRainModels++;
+        if (r6 > maxNext6hModelRain) maxNext6hModelRain = r6;
+        if (r6 >= 0.40 || (wmo6RainHrs >= 2 && r6 >= 0.15)) next6hRainModels++;
       }
     });
 
     var curPrecipBase = Math.max(Number(cur.precipitation || 0), Number(cur.rain || 0));
-    var effectiveCurPrecip = totalW > 0 ? Math.max(weightedCurRain / totalW, curPrecipBase * 0.6) : curPrecipBase;
+    var curCode = Number(cur.weather_code || 0);
+    // Dùng giá trị phản ánh đúng thực tế mưa (không bị kéo về 0 bởi các mô hình khô)
+    var effectiveCurPrecip = Math.max(
+      totalW > 0 ? weightedCurRain / totalW : 0,
+      curPrecipBase,
+      curRainModels >= 2 ? maxCurModelRain * 0.75 : 0
+    );
 
-    // Tính mưa trung bình 12h tới (6 mốc x 2 giờ) & tổng 6h tới
+    // Tính mưa 12h tới (6 mốc x 2 giờ) & xác suất MAX của 4 mô hình (không bị GFS 0% che mất ECMWF/GEM!)
     var hourly12 = [];
     var next6hRain = 0;
-    var next6hMaxProb = 0;
-    var hProbArr = hourly.precipitation_probability_gfs_seamless || hourly.precipitation_probability_ecmwf_ifs025 || hourly.precipitation_probability || [];
+    var next6hMaxProb = maxCurModelProb;
 
     for (var s = 0; s < 6; s++) {
       var idxA = curIdx + 1 + s * 2;
       var idxB = idxA + 1;
-      var rSlot = 0;
-      var mValid = 0;
+      var rSlotSum = 0, rSlotMax = 0, mValid = 0, pSlotMax = 0;
       MODELS.forEach(function (m) {
         var hp = hourly["precipitation_" + m.key] || [];
+        var hpr = hourly["precipitation_probability_" + m.key] || [];
         var vA = hp[idxA] != null ? Number(hp[idxA]) : null;
         var vB = hp[idxB] != null ? Number(hp[idxB]) : null;
         if (vA != null || vB != null) {
-          rSlot += (vA || 0) + (vB || 0);
+          var pairSum = (vA || 0) + (vB || 0);
+          rSlotSum += pairSum;
+          if (pairSum > rSlotMax) rSlotMax = pairSum;
           mValid++;
         }
+        var pPair = Math.max(Number(hpr[idxA] || 0), Number(hpr[idxB] || 0));
+        if (pPair > pSlotMax) pSlotMax = pPair;
       });
-      var avgSlotRain = mValid > 0 ? rSlot / mValid : 0;
-      var pSlot = Math.max(Number(hProbArr[idxA] || 0), Number(hProbArr[idxB] || 0));
+      var avgSlotRain = mValid > 0 ? rSlotSum / mValid : 0;
+      // Hiển thị lượng mưa đại diện (khi có mưa cục bộ, tránh bị trung bình làm mất dấu)
+      var shownSlotRain = Math.max(avgSlotRain, rSlotMax * 0.5);
       if (s < 3) {
-        next6hRain += avgSlotRain;
-        if (pSlot > next6hMaxProb) next6hMaxProb = pSlot;
+        next6hRain += shownSlotRain;
+        if (pSlotMax > next6hMaxProb) next6hMaxProb = pSlotMax;
       }
       var tLbl = hTimes[idxA] ? String(hTimes[idxA]).slice(11, 13) + "h" : ("+" + ((s + 1) * 2) + "h");
-      hourly12.push({ label: tLbl, rain: avgSlotRain, prob: Math.round(pSlot) });
+      hourly12.push({ label: tLbl, rain: shownSlotRain, prob: Math.round(pSlotMax) });
     }
 
-    // Phân loại 3 trạng thái chuẩn xác: rain / soon / dry
+    // Phân loại 3 trạng thái chuẩn xác cho khí hậu Việt Nam (gồm cả mưa phùn ven biển & mưa rào):
     var isRainingNow =
-      (effectiveCurPrecip >= 0.45) ||
-      (curRainModels >= 2 && effectiveCurPrecip >= 0.25);
+      (curRainModels >= 2) ||
+      (maxCurModelRain >= 0.50) ||
+      (!!RAIN_WMO_ALL[curCode] && (curPrecipBase >= 0.02 || maxCurModelRain >= 0.10) && maxCurModelProb >= 50);
 
     var isRainSoon =
       !isRainingNow && (
-        next6hRain >= 1.0 ||
         next6hRainModels >= 2 ||
-        (next6hMaxProb >= 60 && next6hRain >= 0.3)
+        maxNext6hModelRain >= 1.2 ||
+        (next6hMaxProb >= 60 && maxNext6hModelRain >= 0.20)
       );
 
     var state = isRainingNow ? "rain" : (isRainSoon ? "soon" : "dry");
@@ -1436,25 +1535,27 @@
       ? "Cao"
       : (tSpread <= 4.0 ? "Trung bình" : "Thấp");
 
-    // Dự báo 5 ngày đa mô hình
+    // Dự báo 5 ngày đa mô hình (lấy xác suất MAX của 4 mô hình)
     var days = [];
-    var dProbArr = daily.precipitation_probability_max_gfs_seamless || daily.precipitation_probability_max_ecmwf_ifs025 || daily.precipitation_probability_max || [];
     for (var d = 0; d < Math.min(5, dTimes.length); d++) {
-      var dMins = [], dMaxs = [], dRains = [];
+      var dMins = [], dMaxs = [], dRains = [], dProbs = [];
       MODELS.forEach(function (m) {
         var mn = (daily["temperature_2m_min_" + m.key] || [])[d];
         var mx = (daily["temperature_2m_max_" + m.key] || [])[d];
         var rn = (daily["precipitation_sum_" + m.key] || [])[d];
+        var pr = (daily["precipitation_probability_max_" + m.key] || [])[d];
         if (mn != null) dMins.push(Number(mn));
         if (mx != null) dMaxs.push(Number(mx));
         if (rn != null) dRains.push(Number(rn));
+        if (pr != null) dProbs.push(Number(pr));
       });
       var dMin = dMins.length ? Math.min.apply(null, dMins) : Number(cur.temperature_2m || 0);
       var dMax = dMaxs.length ? Math.max.apply(null, dMaxs) : Number(cur.temperature_2m || 0);
       var minR = dRains.length ? Math.min.apply(null, dRains) : 0;
       var maxR = dRains.length ? Math.max.apply(null, dRains) : 0;
       var avgR = dRains.length ? (dRains.reduce(function (a, b) { return a + b; }, 0) / dRains.length) : 0;
-      var rCnt = dRains.filter(function (x) { return x >= 0.8; }).length;
+      var rCnt = dRains.filter(function (x) { return x >= 0.6; }).length;
+      var maxP = dProbs.length ? Math.max.apply(null, dProbs) : 0;
       days.push({
         date: dTimes[d],
         min: dMin,
@@ -1464,7 +1565,7 @@
         avgRain: avgR,
         rainModels: rCnt,
         totalModels: dRains.length || 1,
-        prob: Math.round(Number(dProbArr[d] || 0))
+        prob: Math.round(maxP)
       });
     }
 
@@ -1480,7 +1581,7 @@
     var windGust = Number(cur.wind_gusts_10m != null ? cur.wind_gusts_10m : wind);
     var windDir = cur.wind_direction_10m != null ? Number(cur.wind_direction_10m) : null;
     var cloud = Number(cur.cloud_cover || 0);
-    var code = Number(cur.weather_code || 0);
+    var code = curCode;
 
     var todayRainRange = dayRainsToday.length
       ? (Math.min.apply(null, dayRainsToday).toFixed(1) + "–" + Math.max.apply(null, dayRainsToday).toFixed(1) + " mm")
@@ -1497,7 +1598,7 @@
       code: code,
       precip: effectiveCurPrecip,
       next6hRain: next6hRain,
-      rainProb: Math.max(next6hMaxProb, days[0] ? days[0].prob : 0),
+      rainProb: Math.round(Math.max(next6hMaxProb, days[0] ? days[0].prob : 0)),
       state: state,
       info: describeWeather(code, state, cloud, effectiveCurPrecip, next6hRain),
       agreement: agreement,
@@ -1521,7 +1622,7 @@
       "?latitude=" + lats +
       "&longitude=" + lons +
       "&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,rain,weather_code,cloud_cover,wind_speed_10m,wind_gusts_10m,wind_direction_10m" +
-      "&hourly=precipitation,precipitation_probability,temperature_2m" +
+      "&hourly=precipitation,weather_code,precipitation_probability,temperature_2m" +
       "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_gusts_10m_max,uv_index_max,sunrise,sunset" +
       "&models=ecmwf_ifs025,gfs_seamless,icon_seamless,gem_seamless" +
       "&timezone=Asia%2FHo_Chi_Minh&forecast_days=5";
